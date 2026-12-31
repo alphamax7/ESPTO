@@ -78,8 +78,10 @@ T0–T1 are not an OS; they are the floor measurement that the tiers build on. T
 
 ## 5. Non-goals
 
-- No Wi-Fi, Bluetooth, networking, or the ESPTO Telnet bridge.
-- No filesystem, no flash writes.
+These apply to the **core** build. Every hardware block that can be driven by our own code gets an optional **module** — see [`capabilities.md`](capabilities.md) for the full ledger of what each block is used for and what it costs.
+
+- No Wi-Fi, Bluetooth, networking, or the ESPTO Telnet bridge (they need Espressif's closed binary blobs; `uzi-full` only).
+- No filesystem, no flash writes in the core (module `flash`).
 - No libc, no `newlib`, no Arduino, no ESP-IDF, no FreeRTOS.
 - No POSIX, no shell beyond the minimum console.
 - No memory protection: the ESP32 MMU is a flash-cache MMU, not a user/kernel separation unit.
@@ -89,6 +91,8 @@ T0–T1 are not an OS; they are the floor measurement that the tiers build on. T
 ---
 
 ## 6. Approach
+
+- **One module per hardware block** — see [`capabilities.md`](capabilities.md); the core links only the modules it needs, the rest are dropped by `--gc-sections`.
 
 - **Freestanding C and assembly**, built with `xtensa-esp32-elf-gcc -nostdlib -ffreestanding`, our own linker script, our own `_start`. No IDF component is linked.
 - **Direct register access** per the ESP32 Technical Reference Manual; call the ROM only where a ROM routine is smaller than the code it replaces.
@@ -123,8 +127,10 @@ T0–T1 are not an OS; they are the floor measurement that the tiers build on. T
 ## 9. Deliverables
 
 - `uzi/` — source for each tier, one directory per tier.
+- `uzi/capabilities.md` — the hardware capability ledger: every block, its module, its byte budget.
 - `uzi/SIZE.md` — measured byte counts per tier, per section, with the commit that produced them.
 - `uzi/build.sh` — one command that builds every tier and prints the table.
+- **`uzi-full`** — a second build target that links every module and runs a per-block self-test at boot: the build that uses all of the hardware.
 
 ## 10. References
 
