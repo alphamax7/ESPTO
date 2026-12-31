@@ -145,3 +145,37 @@ Order of work:
    factory-reset path must regenerate it (and clients will warn about the changed key).
 5. **Whether the shell is POSIX-shaped at all** — the alternative is a busybox-like single
    binary with applets; it saves the ELF loader but is less "Linux-like".
+
+---
+
+## 8. Measured reductions (link tests, 2026-12-31)
+
+All figures from `ld --gc-sections` on the ESP32 archives with a stub `main` calling the
+connect path (`esp_wifi_init_internal`, `set_mode`, `start`, `set_config`, `connect_internal`).
+`xtensa-esp-elf-size` text + data, `libphy.a` included.
+
+| Link | kept text | Δ |
+|---|---|---|
+| net80211 + pp + core + phy, as shipped | 326,150 B | — |
+| + IDF's softap stubs (the `CONFIG_ESP_WIFI_SOFTAP_SUPPORT=n` path) | 288,686 B | −37.5 KB |
+| + all 44 weak symbols stubbed (NAN, beacon-offset, `wifi_assert`, …) | 228,214 B | −60.5 KB |
+| `librtc.a` | not linked | −22.8 KB |
+
+Notes:
+
+- The weak-symbol override is the only lever that removes code from inside a blob: 44 weak
+  symbols in net80211+pp+phy, and IDF's own softap stubs are exactly that trick. Stubbing the
+  NAN, beacon-offset and `wifi_assert` families is what the extra 60.5 KB buys; the few hooks
+  that must stay real (`wifi_pm_sleep_lock_acquire/release`, `adc2_wifi_acquire/release`,
+  `set_xpd_sar`) come back as ~1 KB of our own code.
+- `librtc.a` is Bluetooth/coex code (only `coex_bt_high_prio` is referenced by the Wi-Fi side,
+  and it can be stubbed), so a Wi-Fi-only `uzi-linux` drops it entirely.
+- `libphy.a` is 64.5 KB on disk but gc keeps only ~15 KB of it on the connect path.
+- Own code: `-Os -flto` on the freestanding build is worth ~10–20 % (5–9 KB of the 45 KB);
+  dropping the ELF loader for a busybox-style single binary saves ~1 KB; a RAM-only `/tmp`
+  (no block FS) saves ~2–3 KB.
+
+**Revised total:** ~228 KB of blob + ~40 KB of our code ≈ **~270 KB of flash** (from ~450 KB),
+~25 KB of RAM for the blob's own state plus its heap. The remaining big step is the one in
+§7: replace net80211+pp with an own 802.11 MAC (esp32-open-mac), which removes ~213 KB of blob
+at the cost of ~5–10 KB of our code and most of the feature set.
