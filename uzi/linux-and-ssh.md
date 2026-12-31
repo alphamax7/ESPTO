@@ -179,3 +179,48 @@ Notes:
 ~25 KB of RAM for the blob's own state plus its heap. The remaining big step is the one in
 §7: replace net80211+pp with an own 802.11 MAC (esp32-open-mac), which removes ~213 KB of blob
 at the cost of ~5–10 KB of our code and most of the feature set.
+
+---
+
+## 9. If SSH is too large: an own control protocol
+
+The requirement is "a method to control it from anywhere", not "SSH". SSH's cost is not the
+transport — it is interop with every client: key exchange, host keys, algorithm negotiation,
+channel multiplexing. A pre-shared-key stream protocol does the same job for a fraction.
+
+| Option | Crypto | Own code | What you get |
+|---|---|---|---|
+| Telnet (the ESPTO bridge idea) | none | ~0.3 KB | plaintext on the wire — LAN only, no auth |
+| **PSK stream** (ChaCha20-Poly1305 + SHA-256) | ~2 KB | ~2.5 KB | encrypted, authenticated, replay-proof; no forward secrecy |
+| PSK + X25519 ephemeral | ~4 KB | ~4.5 KB | adds forward secrecy |
+| SSH subset (§3) | ~6.5 KB | ~12 KB | OpenSSH interop |
+
+### The protocol (uzic — uzi control)
+
+- **Key**: a 128-bit PSK in flash, set at build time or through the console.
+- **Handshake**: C→D 16-byte nonce; D→C 16-byte nonce + a Poly1305 tag under the PSK.
+  Session keys `k_c2d = SHA256(PSK ‖ nc ‖ nd ‖ 1)`, `k_d2c = SHA256(PSK ‖ nc ‖ nd ‖ 2)`.
+  A bad tag is dropped; one attempt per second per peer.
+- **Frames**: `[u16 len][ciphertext][16-byte tag]`, nonce = 4-byte counter ‖ 8 zero bytes,
+  a separate counter per direction — no nonce reuse, no replay.
+- **Payload**: the console byte stream, plus three control escapes: resize (w, h), signal
+  (Ctrl-C), exit. That is the whole "shell session" — no channels, no window management.
+- **Auth**: the PSK is the auth. No user names, no keys, no password.
+
+### "From anywhere" without a public IP
+
+The device sits behind a home NAT, so "anywhere" needs one of:
+
+1. **LAN only** — connect to the device's IP, port 2323 (needs DHCP or a static address).
+2. **Relay** — the device dials out to a TCP endpoint we run (a small server, not on the
+   device); the relay joins the two streams. Device side: a TCP client + reconnect loop, ~0.5 KB.
+   The stream is already encrypted, so the relay never sees plaintext.
+3. **Port forward** on the router to the device's address — no device code at all.
+
+No extra crypto is needed for 2 or 3: the PSK stream is end-to-end.
+
+### What it saves
+
+Own code drops from ~45 KB to ~30 KB (SSH's 12 KB, X25519 2 KB and Ed25519 2.5 KB out; the
+2.5 KB protocol in), so `uzi-linux` lands at **~262 KB of flash** (232 KB blob + ~30 KB ours).
+The cost is the loss of OpenSSH interop: the client is our own, on the other end.
