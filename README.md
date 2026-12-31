@@ -29,6 +29,7 @@ Pick the half you need; they do not run on the same firmware.
 ├── file_manager.py           # File manager that runs ON the ESP32 (mpremote run)
 ├── esp32_fs/                 # Local mirror of the ESP32 filesystem (main.py, ...)
 ├── temp.py                   # Standalone Miller-Rabin prime generator — unrelated to ESPTO
+├── uzi/                      # Separate project: smallest possible OS for this board (project.md)
 │
 └── ods/                      # OLED image/video streamer (SH1106 128x64 over WiFi)
     ├── main.py               # ESP32 receiver (TCP :5000), runs under MicroPython
