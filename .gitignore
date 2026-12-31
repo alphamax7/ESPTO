@@ -1,0 +1,33 @@
+# PlatformIO build output
+.pio
+.pioenvs
+.piolibdeps
+
+# IDE and Editor files
+.vscode/.browse.c_cpp.db*
+.vscode/c_cpp_properties.json
+.vscode/launch.json
+.vscode/ipch
+.idea/
+*.swp
+*.bak
+*~
+
+# Compiled objects
+*.o
+*.a
+*.so
+*.bin
+*.elf
+*.exe
+
+*.pyc
+
+__pycache__/
+*.jpg
+*.jpeg
+*.gif
+*.mp4
+*.mp3
+*.mkv
+*.png
